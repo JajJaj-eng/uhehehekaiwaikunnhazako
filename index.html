@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>メッセージ送信パネル</title>
+    <style>
+        body { text-align: center; padding-top: 50px; font-family: 'Helvetica Neue', Arial, sans-serif; background: #f0f2f5; color: #333; }
+        .container { background: white; max-width: 450px; margin: auto; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        h2 { font-size: 20px; margin-bottom: 20px; color: #111; }
+        input { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        .btn { width: 100%; padding: 18px; font-size: 18px; font-weight: bold; cursor: pointer; background: #06C755; color: white; border: none; border-radius: 12px; transition: all 0.2s ease; box-shadow: 0 4px 0 #04a948; margin-bottom: 10px; }
+        .btn:hover { background: #05b34c; transform: translateY(-1px); box-shadow: 0 5px 0 #04a948; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #04a948; }
+        .btn-share { background: #31a9ee; box-shadow: 0 4px 0 #1a8ccf; }
+        .btn:disabled { background: #ccc !important; box-shadow: none !important; cursor: not-allowed; transform: none; }
+        #status { margin-top: 20px; font-size: 14px; color: #666; line-height: 1.5; }
+        .success-text { color: #06C755; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>通知メッセージ作成</h2>
+    <input type="text" id="fakeText" placeholder="例：不在着信 / キャンセル" value="不在着信">
+    
+    <button id="sendBtn" class="btn" onclick="sendMessage('talk')" disabled>今のトークに送信</button>
+    <button id="shareBtn" class="btn btn-share" onclick="sendMessage('share')" disabled>送信先を選択する</button>
+    
+    <p id="status">LINE SDKを読み込んでいます...</p>
+</div>
+
+<!-- 正しいSDKの読み込みURL -->
+<script src="https://line-scdn.net"></script>
+
+<script>
+    const LIFF_ID = '2009942441-hUs2P0y1'; 
+
+    window.onload = function() {
+        liff.init({ liffId: LIFF_ID }).then(() => {
+            if (!liff.isLoggedIn()) {
+                liff.login();
+            } else {
+                document.getElementById('sendBtn').disabled = false;
+                document.getElementById('shareBtn').disabled = false;
+                document.getElementById('status').innerHTML = '準備完了<br><small>メッセージを入力して送信してください</small>';
+            }
+        }).catch(err => {
+            document.getElementById('status').innerText = "初期化失敗: " + err;
+        });
+    };
+
+    async function sendMessage(mode) {
+        const text = document.getElementById('fakeText').value || "不在着信";
+        
+        // 不在着信風のJSONデザイン
+        const flexContents = {
+            "type": "bubble",
+            "size": "nano",
+            "body": {
+                "type": "box",
+                "layout": "vertical",
+                "contents": [
+                    {
+                        "type": "icon",
+                        "url": "https://flaticon.com",
+                        "size": "3xl"
+                    },
+                    {
+                        "type": "text",
+                        "text": text,
+                        "weight": "bold",
+                        "size": "md",
+                        "align": "center",
+                        "margin": "md",
+                        "color": "#333333"
+                    }
+                ],
+                "alignItems": "center",
+                "justifyContent": "center",
+                "paddingAll": "20px",
+                "backgroundColor": "#f8f8f8"
+            }
+        };
+
+        try {
+            if (mode === 'talk') {
+                // 今のトークに送る（転送）
+                await liff.sendMessages([{
+                    "type": "flex",
+                    "altText": text,
+                    "contents": flexContents
+                }]);
+                document.getElementById('status').innerHTML = '<span class="success-text">送信しました！</span>';
+            } else {
+                // 友達を選んで送る（シェアターゲットピッカー）
+                const result = await liff.shareTargetPicker([{
+                    "type": "flex",
+                    "altText": text,
+                    "contents": flexContents
+                }]);
+                if (result) {
+                    document.getElementById('status').innerHTML = '<span class="success-text">シェアしました！</span>';
+                }
+            }
+        } catch (err) {
+            alert('エラーが発生しました: ' + err.message);
+        }
+    }
+</script>
+
+</body>
+</html>
